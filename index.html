@@ -1,0 +1,1997 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>拓展题第 14 题：平行线判定综合</title>
+  <style>
+    /* ================= 全局基础与 100dvh 单屏零溢出布局 ================= */
+    :root {
+      --bg-page: #eef2f6;
+      --bg-card: #ffffff;
+      --bg-sub: #1e293b;
+      --bg-widget: #f8fafc;
+      --border-soft: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-page);
+      font-family: "PingFang SC", "Microsoft YaHei", "Inter", system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 850px;
+      height: 100dvh;
+      background: var(--bg-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    @media (min-width: 860px) {
+      .app-shell {
+        height: calc(100dvh - 16px);
+        border-radius: 18px;
+        border: 1px solid var(--border-soft);
+      }
+    }
+
+    /* ================= 顶部标题栏 ================= */
+    .header {
+      flex-shrink: 0;
+      padding: 8px 16px 7px;
+      border-bottom: 1px solid var(--border-soft);
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .header h1 {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: 0.2px;
+    }
+
+    .plan-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .plan-badge.plan-b {
+      background: var(--violet-soft);
+      color: var(--violet);
+      border-color: #ddd6fe;
+    }
+
+    .given-bar {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      background: #f1f5f9;
+      padding: 4px 10px;
+      border-radius: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      line-height: 1.35;
+    }
+
+    .given-bar strong {
+      color: #0f172a;
+      font-weight: 600;
+    }
+
+    .given-bar .goal {
+      color: #dc2626;
+      font-weight: 700;
+    }
+
+    /* ================= 中间核心画布区（防遮挡铁律） ================= */
+    .stage {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      background: radial-gradient(circle at 50% 45%, #ffffff 0%, #f8fafc 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #geo-svg {
+      width: 100%;
+      height: 100%;
+      max-height: 100%;
+      display: block;
+      user-select: none;
+    }
+
+    .geo-line {
+      stroke: #1e293b;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.22s ease, stroke-width 0.22s ease;
+    }
+
+    .geo-ext {
+      stroke: #334155;
+      stroke-width: 2.1;
+      stroke-linecap: round;
+      transition: stroke 0.22s ease, stroke-width 0.22s ease;
+    }
+
+    .geo-hl-path {
+      fill: none;
+      stroke-width: 5.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0;
+      transition: opacity 0.24s ease;
+    }
+
+    .geo-hl-path.show {
+      opacity: 0.9;
+    }
+
+    .geo-dashed-goal {
+      stroke: #ef4444;
+      stroke-width: 2.6;
+      stroke-dasharray: 6 5;
+      stroke-linecap: round;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+
+    .geo-dashed-goal.show {
+      opacity: 0.85;
+    }
+
+    .ang-arc {
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+
+    .ang-arc.show {
+      opacity: 1;
+    }
+
+    .ang-arc.dim {
+      opacity: 0.22;
+    }
+
+    .ang-label {
+      font-size: 13px;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: central;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+
+    .ang-label.show {
+      opacity: 1;
+    }
+
+    .ang-label.dim {
+      opacity: 0.28;
+    }
+
+    .vertex-label {
+      font-size: 16px;
+      font-weight: 800;
+      fill: #0f172a;
+      font-style: italic;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+
+    .parallel-mark {
+      fill: none;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+
+    .parallel-mark.show {
+      opacity: 1;
+    }
+
+    .deg-tag {
+      font-size: 12px;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: central;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+
+    .deg-tag.show {
+      opacity: 1;
+    }
+
+    /* ================= 专属互动栏（画布外独立区域） ================= */
+    .step-widget {
+      flex-shrink: 0;
+      background: var(--bg-widget);
+      border-top: 1px solid var(--border-soft);
+      border-bottom: 1px solid var(--border-soft);
+      padding: 7px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 44px;
+    }
+
+    .widget-btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .widget-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .widget-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.24);
+    }
+
+    .widget-btn.cta-violet {
+      background: var(--violet);
+      color: #ffffff;
+      border-color: var(--violet);
+      box-shadow: 0 2px 8px rgba(124, 58, 237, 0.28);
+    }
+
+    .widget-btn.cta-violet:hover {
+      background: #6d28d9;
+      color: #ffffff;
+    }
+
+    .widget-btn.cta-emerald {
+      background: #059669;
+      color: #ffffff;
+      border-color: #059669;
+      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.25);
+    }
+
+    .widget-btn.cta-emerald:hover {
+      background: #047857;
+      color: #ffffff;
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      font-size: 12px;
+      color: #334155;
+    }
+
+    .slider-wrap input[type="range"] {
+      width: 120px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .eq-pill {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    .eq-pill.violet {
+      background: #f5f3ff;
+      border-color: #ddd6fe;
+      color: #5b21b6;
+    }
+
+    .proof-chain {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      line-height: 1.42;
+      color: #1e293b;
+      max-height: 62px;
+      overflow-y: auto;
+    }
+
+    .proof-chain b {
+      color: #1d4ed8;
+    }
+
+    .proof-chain.violet b {
+      color: #6d28d9;
+    }
+
+    /* ================= 底部字幕框 ================= */
+    .subtitle-box {
+      flex-shrink: 0;
+      background: var(--bg-sub);
+      color: #f1f5f9;
+      padding: 8px 14px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 126px;
+    }
+
+    .sub-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sub-step-info {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+
+    .step-pill {
+      background: #334155;
+      color: #38bdf8;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .step-pill.plan-b {
+      color: #c4b5fd;
+    }
+
+    .dot-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot-btn {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: none;
+      background: #475569;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .dot-btn:hover {
+      background: #94a3b8;
+      transform: scale(1.2);
+    }
+
+    .dot-btn.active {
+      background: #fbbf24;
+      transform: scale(1.25);
+    }
+
+    .dot-text {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-left: 2px;
+    }
+
+    .replay-btn {
+      background: #334155;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .replay-btn:hover {
+      background: #475569;
+    }
+
+    .sub-text {
+      font-size: 13.5px;
+      line-height: 1.52;
+      color: #f8fafc;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .sub-text .hl-gold {
+      color: #fbbf24;
+      font-weight: 700;
+    }
+
+    .sub-text .hl-cyan {
+      color: #38bdf8;
+      font-weight: 700;
+    }
+
+    .sub-text .hl-green {
+      color: #34d399;
+      font-weight: 700;
+    }
+
+    .sub-text .hl-rose {
+      color: #fb7185;
+      font-weight: 700;
+    }
+
+    .sub-text .hl-violet {
+      color: #c4b5fd;
+      font-weight: 700;
+    }
+
+    /* ================= 底部控制栏 ================= */
+    .controls {
+      flex-shrink: 0;
+      background: #0f172a;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      background: #1e293b;
+      color: #f1f5f9;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ctrl-btn:hover:not(:disabled) {
+      background: #334155;
+      border-color: #64748b;
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .ctrl-btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .ctrl-btn.primary:hover {
+      background: #1d4ed8;
+    }
+
+    .ctrl-btn.playing {
+      background: #d97706;
+      border-color: #d97706;
+      color: #ffffff;
+    }
+
+    .ctrl-btn.playing:hover {
+      background: #b45309;
+    }
+
+    /* ================= 小屏自适应优化 ================= */
+    @media (max-width: 600px) {
+      .header { padding: 6px 10px; }
+      .header h1 { font-size: 14px; }
+      .given-bar { font-size: 11px; padding: 3px 8px; }
+      .step-widget { padding: 5px 8px; gap: 5px; min-height: 40px; }
+      .widget-btn { font-size: 11px; padding: 4px 8px; }
+      .subtitle-box { padding: 7px 10px; max-height: 112px; }
+      .sub-text { font-size: 12.5px; line-height: 1.44; }
+      .controls { padding: 6px 8px; }
+      .ctrl-btn { padding: 5px 9px; font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部标题与已知条件 -->
+    <header class="header">
+      <div class="header-top">
+        <h1>拓展题第 14 题：平行线判定综合</h1>
+        <span id="plan-badge" class="plan-badge">当前：方案 A（拆角作差法）</span>
+      </div>
+      <div class="given-bar">
+        <span><strong>已知：</strong>直线 BD，∠1 = ∠2，∠ADC = ∠ABC</span>
+        <span>|</span>
+        <span class="goal">求证：AD ∥ BC</span>
+      </div>
+    </header>
+
+    <!-- 中间核心 2D SVG 画布区（严禁悬浮框、公式卡或按钮） -->
+    <main class="stage">
+      <svg id="geo-svg" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid meet" aria-label="第14题几何图形">
+        <!-- 1. 角度扇形弧线层 -->
+        <g id="layer-arcs">
+          <!-- 整块大角 ∠ADC 与 ∠ABC -->
+          <path id="arc-ADC" class="ang-arc" fill="rgba(245, 158, 11, 0.18)" stroke="#f59e0b" stroke-width="2" />
+          <path id="arc-ABC" class="ang-arc" fill="rgba(245, 158, 11, 0.18)" stroke="#f59e0b" stroke-width="2" />
+          <!-- 外侧钝角 ∠1 与 ∠2 -->
+          <path id="arc-1" class="ang-arc show" fill="rgba(245, 158, 11, 0.28)" stroke="#d97706" stroke-width="2.2" />
+          <path id="arc-2" class="ang-arc show" fill="rgba(245, 158, 11, 0.28)" stroke="#d97706" stroke-width="2.2" />
+          <!-- 第一对切分小角：∠BDC 与 ∠ABD（绿色） -->
+          <path id="arc-BDC" class="ang-arc" fill="rgba(16, 185, 129, 0.30)" stroke="#059669" stroke-width="2.2" />
+          <path id="arc-ABD" class="ang-arc" fill="rgba(16, 185, 129, 0.30)" stroke="#059669" stroke-width="2.2" />
+          <!-- 第二对切分小角：∠ADB 与 ∠CBD（蓝色/玫红） -->
+          <path id="arc-ADB" class="ang-arc" fill="rgba(37, 99, 235, 0.28)" stroke="#2563eb" stroke-width="2.3" />
+          <path id="arc-CBD" class="ang-arc" fill="rgba(37, 99, 235, 0.28)" stroke="#2563eb" stroke-width="2.3" />
+          <!-- 方案 B 同旁内角 ∠DAB -->
+          <path id="arc-DAB" class="ang-arc" fill="rgba(124, 58, 237, 0.28)" stroke="#7c3aed" stroke-width="2.3" />
+        </g>
+
+        <!-- 2. Z字 / U字 高亮轨迹层 -->
+        <g id="layer-highlights">
+          <line id="goal-AD" class="geo-dashed-goal" />
+          <line id="goal-BC" class="geo-dashed-goal" />
+          <polyline id="hl-Z-ADBC" class="geo-hl-path" stroke="#2563eb" />
+          <polyline id="hl-Z-CDBA" class="geo-hl-path" stroke="#059669" />
+          <polyline id="hl-U-CDAB" class="geo-hl-path" stroke="#7c3aed" />
+          <polyline id="hl-U-DABC" class="geo-hl-path" stroke="#e11d48" />
+        </g>
+
+        <!-- 3. 基础几何骨架层 -->
+        <g id="layer-base">
+          <line id="line-BD-full" class="geo-ext" />
+          <line id="seg-DC" class="geo-line" />
+          <line id="seg-AB" class="geo-line" />
+          <line id="seg-AD" class="geo-line" />
+          <line id="seg-BC" class="geo-line" />
+          <circle id="pt-D" r="3.5" fill="#0f172a" />
+          <circle id="pt-C" r="3.5" fill="#0f172a" />
+          <circle id="pt-B" r="3.5" fill="#0f172a" />
+          <circle id="pt-A" r="3.5" fill="#0f172a" />
+        </g>
+
+        <!-- 4. 平行双箭头标记层 -->
+        <g id="layer-parallel">
+          <g id="pm-ADBC" class="parallel-mark" stroke="#e11d48">
+            <polyline id="pm-AD-1" />
+            <polyline id="pm-AD-2" />
+            <polyline id="pm-BC-1" />
+            <polyline id="pm-BC-2" />
+          </g>
+          <g id="pm-ABCD" class="parallel-mark" stroke="#059669">
+            <polyline id="pm-DC-1" />
+            <polyline id="pm-DC-2" />
+            <polyline id="pm-AB-1" />
+            <polyline id="pm-AB-2" />
+          </g>
+        </g>
+
+        <!-- 5. 顶点与角度文字标注层（错位排布，绝不重叠） -->
+        <g id="layer-labels">
+          <text id="v-A" class="vertex-label">A</text>
+          <text id="v-B" class="vertex-label">B</text>
+          <text id="v-C" class="vertex-label">C</text>
+          <text id="v-D" class="vertex-label">D</text>
+          <text id="v-E" class="vertex-label" style="font-size:13.5px;fill:#64748b;">E</text>
+          <text id="v-F" class="vertex-label" style="font-size:13.5px;fill:#64748b;">F</text>
+
+          <text id="lbl-1" class="ang-label show" fill="#b45309">∠1</text>
+          <text id="lbl-2" class="ang-label show" fill="#b45309">∠2</text>
+
+          <text id="deg-1" class="deg-tag" fill="#b45309">145°</text>
+          <text id="deg-2" class="deg-tag" fill="#b45309">145°</text>
+          <text id="deg-BDC" class="deg-tag" fill="#047857">35°</text>
+          <text id="deg-ABD" class="deg-tag" fill="#047857">35°</text>
+
+          <text id="lbl-BDC" class="ang-label" fill="#047857">∠BDC</text>
+          <text id="lbl-ABD" class="ang-label" fill="#047857">∠ABD</text>
+          <text id="lbl-ADB" class="ang-label" fill="#1d4ed8">∠ADB</text>
+          <text id="lbl-CBD" class="ang-label" fill="#1d4ed8">∠CBD</text>
+          <text id="lbl-DAB" class="ang-label" fill="#6d28d9">∠DAB</text>
+        </g>
+      </svg>
+    </main>
+
+    <!-- 专属互动栏（画布外独立区域） -->
+    <section id="step-widget" class="step-widget" aria-label="当前步骤互动区"></section>
+
+    <!-- 底部字幕框 -->
+    <section class="subtitle-box" aria-live="polite">
+      <div class="sub-header">
+        <div class="sub-step-info">
+          <span id="step-indicator" class="step-pill">方案A 第 1/7 步</span>
+          <div id="dot-nav" class="dot-nav"></div>
+          <span id="sent-indicator" class="dot-text">第 1/4 句</span>
+        </div>
+        <button id="btn-replay" class="replay-btn" type="button">↺ 重听本步</button>
+      </div>
+      <div id="sub-text" class="sub-text"></div>
+    </section>
+
+    <!-- 底部控制栏 -->
+    <footer class="controls">
+      <div class="ctrl-group">
+        <button id="btn-play" class="ctrl-btn primary" type="button">▶ 播放</button>
+        <button id="btn-prev" class="ctrl-btn" type="button">◀ 上一步</button>
+        <button id="btn-next" class="ctrl-btn" type="button">下一步 ▶</button>
+      </div>
+      <div class="ctrl-group">
+        <button id="btn-speed" class="ctrl-btn" type="button" title="切换语速">1.0x</button>
+        <button id="btn-reset" class="ctrl-btn" type="button">↻ 重置</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ================= 1. 缓存所有 SVG DOM 引用 ================= */
+      const svgEl = {
+        arc1: document.getElementById('arc-1'),
+        arc2: document.getElementById('arc-2'),
+        arcBDC: document.getElementById('arc-BDC'),
+        arcABD: document.getElementById('arc-ABD'),
+        arcADB: document.getElementById('arc-ADB'),
+        arcCBD: document.getElementById('arc-CBD'),
+        arcADC: document.getElementById('arc-ADC'),
+        arcABC: document.getElementById('arc-ABC'),
+        arcDAB: document.getElementById('arc-DAB'),
+
+        lineBD: document.getElementById('line-BD-full'),
+        segDC: document.getElementById('seg-DC'),
+        segAB: document.getElementById('seg-AB'),
+        segAD: document.getElementById('seg-AD'),
+        segBC: document.getElementById('seg-BC'),
+
+        ptD: document.getElementById('pt-D'),
+        ptC: document.getElementById('pt-C'),
+        ptB: document.getElementById('pt-B'),
+        ptA: document.getElementById('pt-A'),
+
+        goalAD: document.getElementById('goal-AD'),
+        goalBC: document.getElementById('goal-BC'),
+        hlZ_ADBC: document.getElementById('hl-Z-ADBC'),
+        hlZ_CDBA: document.getElementById('hl-Z-CDBA'),
+        hlU_CDAB: document.getElementById('hl-U-CDAB'),
+        hlU_DABC: document.getElementById('hl-U-DABC'),
+
+        pmADBC: document.getElementById('pm-ADBC'),
+        pmABCD: document.getElementById('pm-ABCD'),
+        pmAD1: document.getElementById('pm-AD-1'),
+        pmAD2: document.getElementById('pm-AD-2'),
+        pmBC1: document.getElementById('pm-BC-1'),
+        pmBC2: document.getElementById('pm-BC-2'),
+        pmDC1: document.getElementById('pm-DC-1'),
+        pmDC2: document.getElementById('pm-DC-2'),
+        pmAB1: document.getElementById('pm-AB-1'),
+        pmAB2: document.getElementById('pm-AB-2'),
+
+        vA: document.getElementById('v-A'),
+        vB: document.getElementById('v-B'),
+        vC: document.getElementById('v-C'),
+        vD: document.getElementById('v-D'),
+        vE: document.getElementById('v-E'),
+        vF: document.getElementById('v-F'),
+
+        lbl1: document.getElementById('lbl-1'),
+        lbl2: document.getElementById('lbl-2'),
+        lblBDC: document.getElementById('lbl-BDC'),
+        lblABD: document.getElementById('lbl-ABD'),
+        lblADB: document.getElementById('lbl-ADB'),
+        lblCBD: document.getElementById('lbl-CBD'),
+        lblDAB: document.getElementById('lbl-DAB'),
+
+        deg1: document.getElementById('deg-1'),
+        deg2: document.getElementById('deg-2'),
+        degBDC: document.getElementById('deg-BDC'),
+        degABD: document.getElementById('deg-ABD')
+      };
+
+      /* ================= 2. 几何动态求解器（支持滑块实时更新） ================= */
+      function sectorPath(cx, cy, r, startDeg, endDeg) {
+        const rad = Math.PI / 180;
+        const x1 = cx + r * Math.cos(startDeg * rad);
+        const y1 = cy + r * Math.sin(startDeg * rad);
+        const x2 = cx + r * Math.cos(endDeg * rad);
+        const y2 = cy + r * Math.sin(endDeg * rad);
+        let diff = endDeg - startDeg;
+        if (diff < 0) diff += 360;
+        const largeArc = diff > 180 ? 1 : 0;
+        return `M ${cx.toFixed(1)} ${cy.toFixed(1)} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`;
+      }
+
+      function updateGeometry(angle1Deg) {
+        // ∠1 与 ∠BDC 互为邻补角，故 ∠BDC = 180° - angle1Deg
+        const theta = 180 - angle1Deg; // 25° ~ 55°
+        const rad = theta * Math.PI / 180;
+
+        // 固定 D(195, 76), C(465, 76)（水平顶边，长度 270）
+        // 设定对角线 BD 长度为 265，倾角为 theta，则 B 与 A 随滑块实时变化
+        const diagLen = 262;
+        const dx = diagLen * Math.cos(rad);
+        const dy = diagLen * Math.sin(rad);
+
+        const D = { x: 195, y: 76 };
+        const C = { x: 465, y: 76 };
+        const B = { x: D.x + dx, y: D.y + dy };
+        const A = { x: B.x - 270, y: B.y };
+
+        // 直线 BD 向两端延伸 68px 得到 E、F
+        const ux = Math.cos(rad);
+        const uy = Math.sin(rad);
+        const E = { x: D.x - 68 * ux, y: D.y - 68 * uy };
+        const F = { x: B.x + 68 * ux, y: B.y + 68 * uy };
+
+        // 更新线段与顶点圆点
+        svgEl.lineBD.setAttribute('x1', E.x.toFixed(1));
+        svgEl.lineBD.setAttribute('y1', E.y.toFixed(1));
+        svgEl.lineBD.setAttribute('x2', F.x.toFixed(1));
+        svgEl.lineBD.setAttribute('y2', F.y.toFixed(1));
+
+        svgEl.segDC.setAttribute('x1', D.x); svgEl.segDC.setAttribute('y1', D.y);
+        svgEl.segDC.setAttribute('x2', C.x); svgEl.segDC.setAttribute('y2', C.y);
+
+        svgEl.segAB.setAttribute('x1', A.x.toFixed(1)); svgEl.segAB.setAttribute('y1', A.y.toFixed(1));
+        svgEl.segAB.setAttribute('x2', B.x.toFixed(1)); svgEl.segAB.setAttribute('y2', B.y.toFixed(1));
+
+        svgEl.segAD.setAttribute('x1', D.x); svgEl.segAD.setAttribute('y1', D.y);
+        svgEl.segAD.setAttribute('x2', A.x.toFixed(1)); svgEl.segAD.setAttribute('y2', A.y.toFixed(1));
+
+        svgEl.segBC.setAttribute('x1', C.x); svgEl.segBC.setAttribute('y1', C.y);
+        svgEl.segBC.setAttribute('x2', B.x.toFixed(1)); svgEl.segBC.setAttribute('y2', B.y.toFixed(1));
+
+        svgEl.ptD.setAttribute('cx', D.x); svgEl.ptD.setAttribute('cy', D.y);
+        svgEl.ptC.setAttribute('cx', C.x); svgEl.ptC.setAttribute('cy', C.y);
+        svgEl.ptB.setAttribute('cx', B.x.toFixed(1)); svgEl.ptB.setAttribute('cy', B.y.toFixed(1));
+        svgEl.ptA.setAttribute('cx', A.x.toFixed(1)); svgEl.ptA.setAttribute('cy', A.y.toFixed(1));
+
+        // 目标 AD // BC 虚线延伸提示
+        const adx = (A.x - D.x) * 0.22;
+        const ady = (A.y - D.y) * 0.22;
+        svgEl.goalAD.setAttribute('x1', (D.x - adx).toFixed(1));
+        svgEl.goalAD.setAttribute('y1', (D.y - ady).toFixed(1));
+        svgEl.goalAD.setAttribute('x2', (A.x + adx).toFixed(1));
+        svgEl.goalAD.setAttribute('y2', (A.y + ady).toFixed(1));
+
+        svgEl.goalBC.setAttribute('x1', (C.x - adx).toFixed(1));
+        svgEl.goalBC.setAttribute('y1', (C.y - ady).toFixed(1));
+        svgEl.goalBC.setAttribute('x2', (B.x + adx).toFixed(1));
+        svgEl.goalBC.setAttribute('y2', (B.y + ady).toFixed(1));
+
+        // Z字与U字高亮折线
+        const pA = `${A.x.toFixed(1)},${A.y.toFixed(1)}`;
+        const pB = `${B.x.toFixed(1)},${B.y.toFixed(1)}`;
+        const pC = `${C.x.toFixed(1)},${C.y.toFixed(1)}`;
+        const pD = `${D.x.toFixed(1)},${D.y.toFixed(1)}`;
+        svgEl.hlZ_ADBC.setAttribute('points', `${pA} ${pD} ${pB} ${pC}`);
+        svgEl.hlZ_CDBA.setAttribute('points', `${pC} ${pD} ${pB} ${pA}`);
+        svgEl.hlU_CDAB.setAttribute('points', `${pC} ${pD} ${pA} ${pB}`);
+        svgEl.hlU_DABC.setAttribute('points', `${pD} ${pA} ${pB} ${pC}`);
+
+        // 平行双箭头标记
+        const midAD = { x: (A.x + D.x) / 2, y: (A.y + D.y) / 2 };
+        const midBC = { x: (B.x + C.x) / 2, y: (B.y + C.y) / 2 };
+        svgEl.pmAD1.setAttribute('points', `${midAD.x - 5},${midAD.y + 4} ${midAD.x + 1},${midAD.y - 4} ${midAD.x + 6},${midAD.y + 5}`);
+        svgEl.pmAD2.setAttribute('points', `${midAD.x - 7},${midAD.y + 13} ${midAD.x - 1},${midAD.y + 5} ${midAD.x + 4},${midAD.y + 14}`);
+        svgEl.pmBC1.setAttribute('points', `${midBC.x - 5},${midBC.y + 4} ${midBC.x + 1},${midBC.y - 4} ${midBC.x + 6},${midBC.y + 5}`);
+        svgEl.pmBC2.setAttribute('points', `${midBC.x - 7},${midBC.y + 13} ${midBC.x - 1},${midBC.y + 5} ${midBC.x + 4},${midBC.y + 14}`);
+
+        const midDC = { x: (D.x + C.x) / 2, y: D.y };
+        const midAB = { x: (A.x + B.x) / 2, y: A.y };
+        svgEl.pmDC1.setAttribute('points', `${midDC.x - 7},${midDC.y - 6} ${midDC.x + 1},${midDC.y} ${midDC.x - 7},${midDC.y + 6}`);
+        svgEl.pmDC2.setAttribute('points', `${midDC.x + 1},${midDC.y - 6} ${midDC.x + 9},${midDC.y} ${midDC.x + 1},${midDC.y + 6}`);
+        svgEl.pmAB1.setAttribute('points', `${midAB.x - 7},${midAB.y - 6} ${midAB.x + 1},${midAB.y} ${midAB.x - 7},${midAB.y + 6}`);
+        svgEl.pmAB2.setAttribute('points', `${midAB.x + 1},${midAB.y - 6} ${midAB.x + 9},${midAB.y} ${midAB.x + 1},${midAB.y + 6}`);
+
+        // 计算各射线角度并更新扇形弧线
+        const angDB = theta;
+        const angDA = Math.atan2(A.y - D.y, A.x - D.x) * 180 / Math.PI;
+        const angDE = angDB - 180;
+        const angBD = angDB + 180;
+        const angBC = angDA + 180;
+        const angAD = Math.atan2(D.y - A.y, D.x - A.x) * 180 / Math.PI;
+
+        svgEl.arc1.setAttribute('d', sectorPath(D.x, D.y, 28, angDE, 0));
+        svgEl.arc2.setAttribute('d', sectorPath(B.x, B.y, 28, angDB, 180));
+        svgEl.arcBDC.setAttribute('d', sectorPath(D.x, D.y, 42, 0, angDB));
+        svgEl.arcABD.setAttribute('d', sectorPath(B.x, B.y, 42, 180, angBD));
+        svgEl.arcADB.setAttribute('d', sectorPath(D.x, D.y, 42, angDB, angDA));
+        svgEl.arcCBD.setAttribute('d', sectorPath(B.x, B.y, 42, angBD, angBC));
+        svgEl.arcADC.setAttribute('d', sectorPath(D.x, D.y, 55, 0, angDA));
+        svgEl.arcABC.setAttribute('d', sectorPath(B.x, B.y, 55, 180, angBC));
+        svgEl.arcDAB.setAttribute('d', sectorPath(A.x, A.y, 36, angAD, 0));
+
+        // 顶点标签错位布局（绝不压线）
+        svgEl.vD.setAttribute('x', (D.x - 18).toFixed(1)); svgEl.vD.setAttribute('y', (D.y + 6).toFixed(1));
+        svgEl.vC.setAttribute('x', (C.x + 18).toFixed(1)); svgEl.vC.setAttribute('y', (C.y - 2).toFixed(1));
+        svgEl.vB.setAttribute('x', (B.x + 18).toFixed(1)); svgEl.vB.setAttribute('y', (B.y - 6).toFixed(1));
+        svgEl.vA.setAttribute('x', (A.x - 18).toFixed(1)); svgEl.vA.setAttribute('y', (A.y + 4).toFixed(1));
+        svgEl.vE.setAttribute('x', (E.x - 12).toFixed(1)); svgEl.vE.setAttribute('y', (E.y - 6).toFixed(1));
+        svgEl.vF.setAttribute('x', (F.x + 12).toFixed(1)); svgEl.vF.setAttribute('y', (F.y + 6).toFixed(1));
+
+        // 角度标签错位坐标
+        svgEl.lbl1.setAttribute('x', (D.x + 8).toFixed(1)); svgEl.lbl1.setAttribute('y', (D.y - 36).toFixed(1));
+        svgEl.lbl2.setAttribute('x', (B.x - 10).toFixed(1)); svgEl.lbl2.setAttribute('y', (B.y + 38).toFixed(1));
+
+        svgEl.deg1.setAttribute('x', (D.x + 12).toFixed(1)); svgEl.deg1.setAttribute('y', (D.y - 53).toFixed(1));
+        svgEl.deg2.setAttribute('x', (B.x - 12).toFixed(1)); svgEl.deg2.setAttribute('y', (B.y + 55).toFixed(1));
+
+        const midAngBDC = (angDB / 2) * Math.PI / 180;
+        svgEl.lblBDC.setAttribute('x', (D.x + 68 * Math.cos(midAngBDC)).toFixed(1));
+        svgEl.lblBDC.setAttribute('y', (D.y + 68 * Math.sin(midAngBDC)).toFixed(1));
+        svgEl.degBDC.setAttribute('x', (D.x + 104 * Math.cos(midAngBDC)).toFixed(1));
+        svgEl.degBDC.setAttribute('y', (D.y + 104 * Math.sin(midAngBDC)).toFixed(1));
+
+        const midAngABD = ((180 + angBD) / 2) * Math.PI / 180;
+        svgEl.lblABD.setAttribute('x', (B.x + 68 * Math.cos(midAngABD)).toFixed(1));
+        svgEl.lblABD.setAttribute('y', (B.y + 68 * Math.sin(midAngABD)).toFixed(1));
+        svgEl.degABD.setAttribute('x', (B.x + 104 * Math.cos(midAngABD)).toFixed(1));
+        svgEl.degABD.setAttribute('y', (B.y + 104 * Math.sin(midAngABD)).toFixed(1));
+
+        const midAngADB = ((angDB + angDA) / 2) * Math.PI / 180;
+        svgEl.lblADB.setAttribute('x', (D.x + 64 * Math.cos(midAngADB)).toFixed(1));
+        svgEl.lblADB.setAttribute('y', (D.y + 64 * Math.sin(midAngADB)).toFixed(1));
+
+        const midAngCBD = ((angBD + angBC) / 2) * Math.PI / 180;
+        svgEl.lblCBD.setAttribute('x', (B.x + 64 * Math.cos(midAngCBD)).toFixed(1));
+        svgEl.lblCBD.setAttribute('y', (B.y + 64 * Math.sin(midAngCBD)).toFixed(1));
+
+        const midAngDAB = (angAD / 2) * Math.PI / 180;
+        svgEl.lblDAB.setAttribute('x', (A.x + 56 * Math.cos(midAngDAB)).toFixed(1));
+        svgEl.lblDAB.setAttribute('y', (A.y + 56 * Math.sin(midAngDAB)).toFixed(1));
+      }
+
+      /* ================= 3. 画布显示状态控制函数 ================= */
+      function resetCanvas() {
+        const arcs = [
+          svgEl.arc1, svgEl.arc2, svgEl.arcBDC, svgEl.arcABD,
+          svgEl.arcADB, svgEl.arcCBD, svgEl.arcADC, svgEl.arcABC, svgEl.arcDAB
+        ];
+        arcs.forEach(el => el.classList.remove('show', 'dim'));
+
+        const labels = [
+          svgEl.lbl1, svgEl.lbl2, svgEl.lblBDC, svgEl.lblABD,
+          svgEl.lblADB, svgEl.lblCBD, svgEl.lblDAB
+        ];
+        labels.forEach(el => el.classList.remove('show', 'dim'));
+
+        const degs = [svgEl.deg1, svgEl.deg2, svgEl.degBDC, svgEl.degABD];
+        degs.forEach(el => el.classList.remove('show'));
+
+        const hls = [
+          svgEl.goalAD, svgEl.goalBC, svgEl.hlZ_ADBC, svgEl.hlZ_CDBA,
+          svgEl.hlU_CDAB, svgEl.hlU_DABC, svgEl.pmADBC, svgEl.pmABCD
+        ];
+        hls.forEach(el => el.classList.remove('show'));
+
+        svgEl.lineBD.style.stroke = '#334155';
+        svgEl.lineBD.style.strokeWidth = '2.1';
+      }
+
+      function showEl(...els) {
+        els.forEach(el => {
+          if (el) {
+            el.classList.remove('dim');
+            el.classList.add('show');
+          }
+        });
+      }
+
+      function dimEl(...els) {
+        els.forEach(el => {
+          if (el) {
+            el.classList.remove('show');
+            el.classList.add('dim');
+          }
+        });
+      }
+
+      function highlightBD(active) {
+        svgEl.lineBD.style.stroke = active ? '#d97706' : '#334155';
+        svgEl.lineBD.style.strokeWidth = active ? '3.6' : '2.1';
+      }
+
+      /* ================= 4. 全局状态与双方案独立剧本（方案 A 7步，方案 B 6步） ================= */
+      const state = {
+        plan: 'A',          // 'A' 或 'B'
+        stepIdx: 0,
+        sentIdx: 0,
+        isPlaying: false,
+        speeds: [0.85, 1.0, 1.25, 1.5],
+        speedIdx: 1,
+        angle1Val: 145
+      };
+
+      const PLAN_A_STEPS = [
+        /* ---------- 第 A1 步：审题定位 ---------- */
+        {
+          title: '审题定位',
+          sentences: [
+            {
+              speech: '欢迎来到第14题微课！先看第一个条件：直线BD，以及图形外侧的两个钝角，角1等于角2。',
+              html: '欢迎来到第 14 题微课！先看第一个条件：<span class="hl-gold">直线 BD</span>，以及图形外侧的两个钝角 <span class="hl-gold">∠1 = ∠2</span>。',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arc1, svgEl.arc2, svgEl.lbl1, svgEl.lbl2);
+              }
+            },
+            {
+              speech: '再看第二个条件：四边形内部的一组对角相等，也就是整块大角ADC等于整块大角ABC。',
+              html: '再看第二个条件：四边形内部的一组对角相等，即整块大角 <span class="hl-gold">∠ADC = ∠ABC</span>。',
+              draw: () => {
+                resetCanvas();
+                dimEl(svgEl.arc1, svgEl.arc2, svgEl.lbl1, svgEl.lbl2);
+                showEl(svgEl.arcADC, svgEl.arcABC);
+              }
+            },
+            {
+              speech: '我们的最终目标是说明AD平行于BC，观察图形，AD和BC分别是左右两条边。',
+              html: '我们的最终目标是说明 <span class="hl-rose">AD ∥ BC</span>，观察图形，AD 和 BC 分别是左右两条边。',
+              draw: () => {
+                resetCanvas();
+                dimEl(svgEl.arc1, svgEl.arc2, svgEl.lbl1, svgEl.lbl2);
+                showEl(svgEl.goalAD, svgEl.goalBC);
+              }
+            },
+            {
+              speech: '我们先用最直接的方案A拆角作差法来攻克它，学完后你还可以自主选择是否学习方案B。',
+              html: '我们先用最直接的 <span class="hl-cyan">方案 A（拆角作差法）</span> 攻克它，学完后你还可以自主选择是否学习方案 B！',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arc1, svgEl.arc2, svgEl.lbl1, svgEl.lbl2, svgEl.goalAD, svgEl.goalBC);
+              }
+            }
+          ]
+        },
+        /* ---------- 第 A2 步：破题卡点 ---------- */
+        {
+          title: '破题卡点',
+          sentences: [
+            {
+              speech: '思考一下卡点在哪里：要证明左右两条边AD平行于BC，最直接的办法是寻找它们被斜线BD所截的内错角。',
+              html: '思考卡点：要证左右两边 <span class="hl-rose">AD ∥ BC</span>，最直接的办法是寻找它们被斜线 BD 所截的 <span class="hl-cyan">内错角</span>。',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.goalAD, svgEl.goalBC, svgEl.hlZ_ADBC);
+              }
+            },
+            {
+              speech: '看蓝色Z字形，AD和BC夹出的内错角，正是角ADB和角CBD！只要证出它们相等，就能直接判定平行。',
+              html: '看蓝色 <span class="hl-cyan">Z 字形</span>：AD 和 BC 夹出的内错角正是 <span class="hl-cyan">∠ADB</span> 和 <span class="hl-cyan">∠CBD</span>！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.hlZ_ADBC, svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD);
+              }
+            },
+            {
+              speech: '可是，题目并没有直接给出角ADB等于角CBD，而是给出了包含它们的整块大角ADC等于大角ABC！',
+              html: '可是题目没有直接给 <span class="hl-cyan">∠ADB = ∠CBD</span>，而是给了包含它们的整块大角 <span class="hl-gold">∠ADC = ∠ABC</span>！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcADC, svgEl.arcABC, svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD);
+              }
+            },
+            {
+              speech: '仔细看，斜线BD像一把剪刀，把这两个大角各自切分成了两个小角！我们一步步看清切分后的两对小角为什么一一对应相等。',
+              html: '斜线 BD 像一把剪刀，把两个大角各自切分成两个小角！我们来看清 <span class="hl-green">切分后的两对小角为何一一对应相等</span>。',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arcADB, svgEl.arcBDC, svgEl.arcABD, svgEl.arcCBD, svgEl.lblADB, svgEl.lblBDC, svgEl.lblABD, svgEl.lblCBD);
+              }
+            }
+          ]
+        },
+        /* ---------- 第 A3 步：斜线切分大角 ---------- */
+        {
+          title: '斜线切分大角',
+          sentences: [
+            {
+              speech: '先看左上角的整块大角ADC，斜线BD从顶点D穿过，把它切分成了紧挨着的两个小角。',
+              html: '先看左上角的整块大角 <span class="hl-gold">∠ADC</span>，斜线 BD 从顶点 D 穿过，把它切分成了紧挨着的两个小角。',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arcADC);
+              }
+            },
+            {
+              speech: '一个是蓝色的角ADB，另一个是绿色的角BDC，所以大角ADC等于角ADB加角BDC。',
+              html: '一个是蓝色的 <span class="hl-cyan">∠ADB</span>，另一个是绿色的 <span class="hl-green">∠BDC</span>，即 <span class="hl-gold">∠ADC</span> = <span class="hl-cyan">∠ADB</span> + <span class="hl-green">∠BDC</span>。',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arcADB, svgEl.arcBDC, svgEl.lblADB, svgEl.lblBDC);
+              }
+            },
+            {
+              speech: '再看右下角的整块大角ABC，同一条斜线BD从顶点B穿过，同样把它切分成了两个小角：蓝色的角CBD和绿色的角ABD。',
+              html: '同理，右下角的大角 <span class="hl-gold">∠ABC</span> 也被切分成蓝色的 <span class="hl-cyan">∠CBD</span> 和绿色的 <span class="hl-green">∠ABD</span>。',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arcCBD, svgEl.arcABD, svgEl.lblCBD, svgEl.lblABD);
+              }
+            },
+            {
+              speech: '现在两块大角各自分裂成一蓝一绿两个小角！只要先证明绿色的第一对小角相等，剩下的蓝色第二对小角就必然相等！',
+              html: '两块大角各自裂成“一蓝一绿”两个小角！只要先证 <span class="hl-green">绿色第一对小角相等</span>，剩下的 <span class="hl-cyan">蓝色第二对小角</span> 就必然相等！',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arcADB, svgEl.arcBDC, svgEl.arcABD, svgEl.arcCBD, svgEl.lblADB, svgEl.lblBDC, svgEl.lblABD, svgEl.lblCBD);
+              }
+            }
+          ]
+        },
+        /* ---------- 第 A4 步：第一对小角为何相等 ---------- */
+        {
+          title: '第一对小角为何相等',
+          sentences: [
+            {
+              speech: '先来证明绿色的第一对小角，也就是角BDC和角ABD为什么相等，秘密就在外侧的角1和角2。',
+              html: '先证明绿色的 <span class="hl-green">第一对小角（∠BDC 与 ∠ABD）</span> 为何相等，秘密就在外侧的 <span class="hl-gold">∠1 = ∠2</span>。',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arc1, svgEl.arc2, svgEl.lbl1, svgEl.lbl2, svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD);
+                updateDegTags(true, true);
+              }
+            },
+            {
+              speech: '因为BD是一条直线，在顶点D处，外侧的角1和内部的绿色小角BDC拼成平角，互为邻补角，相加等于180度。',
+              html: '因为 BD 是直线，在点 D 处，<span class="hl-gold">∠1</span> 与绿色小角 <span class="hl-green">∠BDC</span> 互为邻补角，所以 <span class="hl-green">∠1 + ∠BDC = 180°</span>。',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arc1, svgEl.lbl1, svgEl.arcBDC, svgEl.lblBDC);
+                dimEl(svgEl.arc2, svgEl.lbl2);
+                updateDegTags(true, false);
+              }
+            },
+            {
+              speech: '同理，在顶点B处，外侧的角2和内部的绿色小角ABD也互为邻补角，相加同样等于180度。',
+              html: '同理，在点 B 处，<span class="hl-gold">∠2</span> 与绿色小角 <span class="hl-green">∠ABD</span> 也互为邻补角，所以 <span class="hl-green">∠2 + ∠ABD = 180°</span>。',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arc2, svgEl.lbl2, svgEl.arcABD, svgEl.lblABD);
+                dimEl(svgEl.arc1, svgEl.lbl1);
+                updateDegTags(false, true);
+              }
+            },
+            {
+              speech: '既然角1等于角2，它们各自与180度的差当然完全相等！根据等角的补角相等，第一对绿色小角角BDC等于角ABD！你可以拖动上方滑块实时验证。',
+              html: '因为 <span class="hl-gold">∠1 = ∠2</span>，由 <span class="hl-cyan">“等角的补角相等”</span> 得第一对小角 <span class="hl-green">∠BDC = ∠ABD</span>！拖动上方滑块可实时改变角度验证。',
+              draw: () => {
+                resetCanvas();
+                dimEl(svgEl.arc1, svgEl.arc2, svgEl.lbl1, svgEl.lbl2);
+                showEl(svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD);
+                updateDegTags(true, true);
+              }
+            }
+          ]
+        },
+        /* ---------- 第 A5 步：第二对小角为何也相等 ---------- */
+        {
+          title: '第二对小角为何也相等',
+          sentences: [
+            {
+              speech: '最精彩的一步来了！为什么切分后的第二对蓝色小角，角ADB和角CBD也必然相等呢？',
+              html: '最精彩的一步来了！为什么切分后的 <span class="hl-cyan">第二对蓝色小角（∠ADB 与 ∠CBD）</span> 也必然相等呢？',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcADB, svgEl.arcBDC, svgEl.arcABD, svgEl.arcCBD, svgEl.lblADB, svgEl.lblBDC, svgEl.lblABD, svgEl.lblCBD);
+              }
+            },
+            {
+              speech: '把两块大角想象成两块面积完全一样大的蛋糕，已知整块大角ADC等于整块大角ABC。',
+              html: '把两块大角想象成两块完全相等的蛋糕，已知整块大角 <span class="hl-gold">∠ADC = ∠ABC</span>。',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcADC, svgEl.arcABC);
+              }
+            },
+            {
+              speech: '现在，我们从这两块相等的大角中，各自切掉一块同样大小的绿色小角，也就是减去角BDC等于角ABD。',
+              html: '现在，从两块相等的大角中，各自减去同样大小的 <span class="hl-green">绿色第一对小角（∠BDC = ∠ABD）</span>。',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD, svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD);
+              }
+            },
+            {
+              speech: '等量减等量，差依然相等！所以剩下的蓝色第二对小角，角ADB必然等于角CBD！点击上方按钮体验消元过程。',
+              html: '等量减等量，差依然相等！剩下的 <span class="hl-cyan">第二对小角 ∠ADB = ∠CBD</span> 必然相等！点击上方按钮体验作差消元。',
+              draw: () => {
+                resetCanvas();
+                dimEl(svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD);
+                showEl(svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD);
+              }
+            }
+          ]
+        },
+        /* ---------- 第 A6 步：平行线判定 ---------- */
+        {
+          title: '平行线判定',
+          sentences: [
+            {
+              speech: '大功告成！现在我们把目光聚焦在刚证出的第二对蓝色小角，角ADB和角CBD上。',
+              html: '大功告成！把目光聚焦在刚证出的第二对小角 <span class="hl-cyan">∠ADB = ∠CBD</span> 上。',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD);
+              }
+            },
+            {
+              speech: '沿着顶点A、D、B、C描出一条蓝色Z字形，这两个角正好夹在Z字形的两个内拐角处。',
+              html: '沿着 A - D - B - C 描出蓝色 <span class="hl-cyan">Z 字形</span>，这两个角正好夹在 Z 字形的两个内拐角处。',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD, svgEl.hlZ_ADBC);
+              }
+            },
+            {
+              speech: '它们正是直线AD和直线BC被直线BD所截形成的一组内错角！',
+              html: '它们正是直线 <span class="hl-rose">AD</span> 和直线 <span class="hl-rose">BC</span> 被直线 BD 所截形成的一组 <span class="hl-cyan">内错角</span>！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD, svgEl.hlZ_ADBC, svgEl.goalAD, svgEl.goalBC);
+              }
+            },
+            {
+              speech: '因为内错角角ADB等于角CBD，根据内错角相等，两直线平行，直接证得AD平行于BC！',
+              html: '因为内错角 <span class="hl-cyan">∠ADB = ∠CBD</span>，根据 <span class="hl-gold">“内错角相等，两直线平行”</span>，直接证得 <span class="hl-rose">AD ∥ BC</span>！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD, svgEl.hlZ_ADBC, svgEl.pmADBC);
+              }
+            }
+          ]
+        },
+        /* ---------- 第 A7 步：方案 A 总结 & 自主选择是否学习方案 B ---------- */
+        {
+          title: '方案 A 总结与选择',
+          sentences: [
+            {
+              speech: '回顾方案A拆角作差法：先用邻补角证明第一对绿色小角相等，再用整块大角相减得到第二对蓝色小角相等。',
+              html: '回顾 <span class="hl-cyan">方案 A（拆角作差法）</span>：先用邻补角证 <span class="hl-green">第一对小角相等</span>，再用大角相减得 <span class="hl-cyan">第二对小角相等</span>。',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD, svgEl.hlZ_ADBC, svgEl.pmADBC);
+              }
+            },
+            {
+              speech: '最后直接利用Z字内错角相等判定AD平行于BC，思路直观、步数最精炼。',
+              html: '最后直接利用 Z 字内错角相等判定 <span class="hl-rose">AD ∥ BC</span>，思路直观、步数最精炼。',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD, svgEl.hlZ_ADBC, svgEl.pmADBC);
+              }
+            },
+            {
+              speech: '除了拆角作差，本题还有另一种经典的先证平行转角法，也就是方案B。你可以点击上方紫色按钮进入方案B学习，也可以重听方案A。',
+              html: '本题还有另一种经典的 <span class="hl-violet">方案 B（先证平行转角法）</span>。请点击上方紫色按钮自主选择是否继续学习方案 B！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.pmADBC, svgEl.goalAD, svgEl.goalBC, svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD);
+              }
+            }
+          ]
+        }
+      ];
+
+      const PLAN_B_STEPS = [
+        /* ---------- 第 B1 步：方案 B 破题视角 ---------- */
+        {
+          title: '方案 B 破题视角',
+          sentences: [
+            {
+              speech: '欢迎进入方案B先证平行转角法！我们换一个全新的几何视角来审视同一幅图形。',
+              html: '欢迎进入 <span class="hl-violet">方案 B（先证平行转角法）</span>！我们换一个全新的几何视角来审视同一幅图形。',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arc1, svgEl.arc2, svgEl.lbl1, svgEl.lbl2, svgEl.arcADC, svgEl.arcABC);
+              }
+            },
+            {
+              speech: '同样地，斜线BD把大角ADC切分为角ADB和角BDC，把大角ABC切分为角ABD和角CBD。',
+              html: '同样地，斜线 BD 把 <span class="hl-gold">∠ADC</span> 切分为 ∠ADB + ∠BDC，把 <span class="hl-gold">∠ABC</span> 切分为 ∠ABD + ∠CBD。',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arcADB, svgEl.arcBDC, svgEl.arcABD, svgEl.arcCBD, svgEl.lblADB, svgEl.lblBDC, svgEl.lblABD, svgEl.lblCBD);
+              }
+            },
+            {
+              speech: '方案A是把第一对绿色小角用来做减法；而方案B不急着做减法，而是直接用第一对绿色小角去解锁另一组平行线！',
+              html: '方案 A 是用第一对绿色小角做减法；而 <span class="hl-violet">方案 B</span> 不做减法，而是直接用它去解锁 <span class="hl-green">另一组平行线</span>！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD, svgEl.hlZ_CDBA);
+              }
+            },
+            {
+              speech: '先证出上下两条边AB平行于CD，再借助同旁内角互补和大角等量代换，迂回证出左右两边AD平行于BC！',
+              html: '先证上下两边 <span class="hl-green">AB ∥ CD</span>，再借助同旁内角互补与大角等量代换，推导出左右两边 <span class="hl-rose">AD ∥ BC</span>！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.hlU_CDAB, svgEl.pmABCD, svgEl.arcDAB, svgEl.lblDAB);
+              }
+            }
+          ]
+        },
+        /* ---------- 第 B2 步：第一对小角相等 ---------- */
+        {
+          title: '第一对小角相等',
+          sentences: [
+            {
+              speech: '第一步依然从直线BD出发，锁定绿色的第一对小角，角BDC和角ABD。',
+              html: '第一步依然从 <span class="hl-gold">直线 BD</span> 出发，锁定绿色的 <span class="hl-green">第一对小角（∠BDC 与 ∠ABD）</span>。',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arc1, svgEl.arc2, svgEl.lbl1, svgEl.lbl2, svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD);
+                updateDegTags(true, true);
+              }
+            },
+            {
+              speech: '在顶点D处，角1和角BDC互为邻补角，相加等于180度；在顶点B处，角2和角ABD互为邻补角，相加也等于180度。',
+              html: '在点 D 处 <span class="hl-gold">∠1</span> + <span class="hl-green">∠BDC</span> = 180°，在点 B 处 <span class="hl-gold">∠2</span> + <span class="hl-green">∠ABD</span> = 180°（邻补角定义）。',
+              draw: () => {
+                resetCanvas();
+                highlightBD(true);
+                showEl(svgEl.arc1, svgEl.arc2, svgEl.lbl1, svgEl.lbl2, svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD);
+                updateDegTags(true, true);
+              }
+            },
+            {
+              speech: '结合已知条件角1等于角2，由等角的补角相等，迅速得到第一对小角相等，角BDC等于角ABD。',
+              html: '结合已知 <span class="hl-gold">∠1 = ∠2</span>，由 <span class="hl-cyan">“等角的补角相等”</span> 迅速得到 <span class="hl-green">∠BDC = ∠ABD</span>。',
+              draw: () => {
+                resetCanvas();
+                dimEl(svgEl.arc1, svgEl.arc2, svgEl.lbl1, svgEl.lbl2);
+                showEl(svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD);
+                updateDegTags(true, true);
+              }
+            },
+            {
+              speech: '注意看这两个绿色小角在图形中的位置，它们正构成一个横向的Z字形！',
+              html: '注意看这两个绿色小角在图形中的位置，它们正构成一个 <span class="hl-green">横向的 Z 字形</span>！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD, svgEl.hlZ_CDBA);
+              }
+            }
+          ]
+        },
+        /* ---------- 第 B3 步：关键转向解锁 AB∥CD ---------- */
+        {
+          title: '关键转向解锁 AB∥CD',
+          sentences: [
+            {
+              speech: '沿着顶点C、D、B、A描出一条绿色Z字形，仔细观察角BDC和角ABD。',
+              html: '沿着 C - D - B - A 描出绿色 <span class="hl-green">Z 字形</span>，仔细观察 <span class="hl-green">∠BDC</span> 和 <span class="hl-green">∠ABD</span>。',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD, svgEl.hlZ_CDBA);
+              }
+            },
+            {
+              speech: '它们是上下两条边CD和AB被斜线BD所截形成的一组内错角！',
+              html: '它们是上下两条边 <span class="hl-green">CD</span> 和 <span class="hl-green">AB</span> 被斜线 BD 所截形成的一组 <span class="hl-green">内错角</span>！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD, svgEl.hlZ_CDBA);
+              }
+            },
+            {
+              speech: '既然已经证出角BDC等于角ABD，根据内错角相等，两直线平行，我们立刻证得AB平行于CD！',
+              html: '因为 <span class="hl-green">∠BDC = ∠ABD</span>，根据 <span class="hl-gold">“内错角相等，两直线平行”</span>，立刻证得 <span class="hl-green">AB ∥ CD</span>！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD, svgEl.pmABCD);
+              }
+            },
+            {
+              speech: '上下两条边AB平行于CD就像一座桥梁，马上就能把大角ADC和大角ABC联系起来！',
+              html: '上下两边 <span class="hl-green">AB ∥ CD</span> 就像一座桥梁，马上就能把整块大角 <span class="hl-gold">∠ADC</span> 和 <span class="hl-gold">∠ABC</span> 联系起来！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.pmABCD, svgEl.arcADC, svgEl.arcABC);
+              }
+            }
+          ]
+        },
+        /* ---------- 第 B4 步：利用 AB∥CD 与大角等量代换证出 AD∥BC ---------- */
+        {
+          title: '大角等量代换证 AD∥BC',
+          sentences: [
+            {
+              speech: '有了上下两边AB平行于CD，看左边由C、D、A、B围成的紫色U字形。',
+              html: '有了 <span class="hl-green">AB ∥ CD</span>，看左边由 C - D - A - B 围成的 <span class="hl-violet">紫色 U 字形</span>。',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.pmABCD, svgEl.hlU_CDAB, svgEl.arcADC, svgEl.arcDAB, svgEl.lblDAB);
+              }
+            },
+            {
+              speech: '根据两直线平行，同旁内角互补，大角ADC和左下角DAB相加必然等于180度。',
+              html: '根据 <span class="hl-gold">“两直线平行，同旁内角互补”</span>，得 <span class="hl-gold">∠ADC</span> + <span class="hl-violet">∠DAB</span> = 180°。',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.pmABCD, svgEl.hlU_CDAB, svgEl.arcADC, svgEl.arcDAB, svgEl.lblDAB);
+              }
+            },
+            {
+              speech: '现在用上题目给的已知条件：大角ADC等于大角ABC！把式子里的角ADC等量代换成角ABC，就得到角ABC加角DAB等于180度！',
+              html: '用上已知 <span class="hl-gold">∠ADC = ∠ABC</span>，把 ∠ADC 等量代换成 ∠ABC，得 <span class="hl-gold">∠ABC</span> + <span class="hl-violet">∠DAB</span> = 180°！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.hlU_DABC, svgEl.arcABC, svgEl.arcDAB, svgEl.lblDAB);
+              }
+            },
+            {
+              speech: '看红色U字形，角ABC和角DAB正是左右两边AD、BC被AB所截的同旁内角！由同旁内角互补，两直线平行，证得AD平行于BC！',
+              html: '看红色 <span class="hl-rose">U 字形</span>，∠ABC 与 ∠DAB 是 AD、BC 被 AB 所截的同旁内角，由 <span class="hl-gold">“同旁内角互补，两直线平行”</span> 得 <span class="hl-rose">AD ∥ BC</span>！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.hlU_DABC, svgEl.arcABC, svgEl.arcDAB, svgEl.lblDAB, svgEl.pmADBC);
+              }
+            }
+          ]
+        },
+        /* ---------- 第 B5 步：深度回扣补充 ---------- */
+        {
+          title: '切分小角对应相等回扣',
+          sentences: [
+            {
+              speech: '现在我们从方案B的视角，回头回答那个核心问题：为什么斜线BD切分出的第二对蓝色小角，角ADB和角CBD也必然相等呢？',
+              html: '从方案 B 视角回头回答核心问题：为什么斜线 BD 切分出的 <span class="hl-cyan">第二对蓝色小角（∠ADB 与 ∠CBD）</span> 也必然相等？',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.pmADBC, svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD);
+              }
+            },
+            {
+              speech: '因为在方案B中，我们已经通过同旁内角互补，成功证出了左右两条边AD平行于BC！',
+              html: '因为在方案 B 中，我们已经通过同旁内角互补，成功证出了左右两边 <span class="hl-rose">AD ∥ BC</span>！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.pmADBC, svgEl.hlZ_ADBC, svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD);
+              }
+            },
+            {
+              speech: '既然AD已经平行于BC，那么它们被斜线BD所截出的内错角，角ADB和角CBD，根据两直线平行，内错角相等，自然也一定相等！',
+              html: '既然 <span class="hl-rose">AD ∥ BC</span>，那么被斜线 BD 截出的内错角，根据 <span class="hl-gold">“两直线平行，内错角相等”</span>，自然也得出 <span class="hl-cyan">∠ADB = ∠CBD</span>！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.pmADBC, svgEl.hlZ_ADBC, svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD);
+              }
+            },
+            {
+              speech: '由此可见，无论先证角再证线，还是先证线再推角，大角被斜线切分出的两对小角，永远是严丝合缝、一一对应相等的！',
+              html: '由此可见，无论哪种思路，大角被斜线切分出的 <span class="hl-green">第一对小角</span> 与 <span class="hl-cyan">第二对小角</span>，永远是严丝合缝、一一对应相等的！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.arcBDC, svgEl.arcABD, svgEl.arcADB, svgEl.arcCBD, svgEl.lblBDC, svgEl.lblABD, svgEl.lblADB, svgEl.lblCBD, svgEl.pmADBC);
+              }
+            }
+          ]
+        },
+        /* ---------- 第 B6 步：方案 B 推理链总结与双方案对照 ---------- */
+        {
+          title: '方案 B 总结与双方案对照',
+          sentences: [
+            {
+              speech: '总结方案B先证平行转角法：先用邻补角证绿色内错角相等，从而先证出上下两边AB平行于CD。',
+              html: '总结 <span class="hl-violet">方案 B（先证平行转角法）</span>：先用邻补角证 <span class="hl-green">∠BDC = ∠ABD</span>，从而先证出 <span class="hl-green">AB ∥ CD</span>。',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.pmABCD, svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD);
+              }
+            },
+            {
+              speech: '再利用两直线平行同旁内角互补，结合已知大角相等进行等量代换，转而证出左右两边AD平行于BC。',
+              html: '再利用平行线性质得同旁内角互补，结合 <span class="hl-gold">∠ADC = ∠ABC</span> 等量代换，转而证出 <span class="hl-rose">AD ∥ BC</span>。',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.pmADBC, svgEl.hlU_DABC, svgEl.arcABC, svgEl.arcDAB, svgEl.lblDAB);
+              }
+            },
+            {
+              speech: '下方已为你列出方案B完整规范书写格式，你也可以随时点击按钮切换回方案A进行对照复习！',
+              html: '上方已列出方案 B 完整规范推理链，你也可以随时点击按钮 <span class="hl-cyan">切换回方案 A</span> 进行对照复习！',
+              draw: () => {
+                resetCanvas();
+                showEl(svgEl.pmADBC, svgEl.pmABCD, svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD);
+              }
+            }
+          ]
+        }
+      ];
+
+      function getSteps() {
+        return state.plan === 'A' ? PLAN_A_STEPS : PLAN_B_STEPS;
+      }
+
+      /* ================= 5. 动态度数标注同步 ================= */
+      function updateDegTags(showD, showB) {
+        const a1 = state.angle1Val;
+        const sup = 180 - a1;
+        svgEl.deg1.textContent = a1 + '°';
+        svgEl.deg2.textContent = a1 + '°';
+        svgEl.degBDC.textContent = sup + '°';
+        svgEl.degABD.textContent = sup + '°';
+
+        svgEl.deg1.classList.toggle('show', showD);
+        svgEl.degBDC.classList.toggle('show', showD);
+        svgEl.deg2.classList.toggle('show', showB);
+        svgEl.degABD.classList.toggle('show', showB);
+      }
+
+      /* ================= 6. 专属互动栏渲染（画布外独立区域） ================= */
+      const widgetEl = document.getElementById('step-widget');
+      const planBadgeEl = document.getElementById('plan-badge');
+
+      function updatePlanBadge() {
+        if (state.plan === 'A') {
+          planBadgeEl.textContent = '当前：方案 A（拆角作差法）';
+          planBadgeEl.classList.remove('plan-b');
+        } else {
+          planBadgeEl.textContent = '当前：方案 B（先证平行转角法）';
+          planBadgeEl.classList.add('plan-b');
+        }
+      }
+
+      function switchPlan(targetPlan, autoPlay) {
+        cancelSpeech();
+        state.plan = targetPlan;
+        state.stepIdx = 0;
+        state.sentIdx = 0;
+        state.isPlaying = Boolean(autoPlay);
+        updatePlanBadge();
+        renderWidget();
+        updateControlsUI();
+        renderCurrentSentence(Boolean(autoPlay));
+      }
+
+      function renderWidget() {
+        widgetEl.innerHTML = '';
+        const p = state.plan;
+        const s = state.stepIdx;
+
+        if (p === 'A') {
+          if (s === 0 || s === 1) {
+            // A1 / A2：已知条件与目标快速高亮按钮
+            const btns = [
+              {
+                label: '高亮 ∠1 = ∠2',
+                fn: () => {
+                  resetCanvas();
+                  highlightBD(true);
+                  showEl(svgEl.arc1, svgEl.arc2, svgEl.lbl1, svgEl.lbl2);
+                }
+              },
+              {
+                label: '高亮大角 ∠ADC = ∠ABC',
+                fn: () => {
+                  resetCanvas();
+                  showEl(svgEl.arcADC, svgEl.arcABC);
+                }
+              },
+              {
+                label: '高亮目标内错角 Z 字形',
+                fn: () => {
+                  resetCanvas();
+                  showEl(svgEl.hlZ_ADBC, svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD);
+                }
+              }
+            ];
+            btns.forEach(item => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'widget-btn';
+              btn.textContent = item.label;
+              btn.addEventListener('click', () => {
+                widgetEl.querySelectorAll('.widget-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                item.fn();
+              });
+              widgetEl.appendChild(btn);
+            });
+          } else if (s === 2) {
+            // A3：大角切分查看按钮
+            const btns = [
+              {
+                label: '查看 ∠ADC 切分',
+                fn: () => {
+                  resetCanvas();
+                  highlightBD(true);
+                  showEl(svgEl.arcADB, svgEl.arcBDC, svgEl.lblADB, svgEl.lblBDC);
+                }
+              },
+              {
+                label: '查看 ∠ABC 切分',
+                fn: () => {
+                  resetCanvas();
+                  highlightBD(true);
+                  showEl(svgEl.arcCBD, svgEl.arcABD, svgEl.lblCBD, svgEl.lblABD);
+                }
+              },
+              {
+                label: '双大角切分总览',
+                fn: () => {
+                  resetCanvas();
+                  highlightBD(true);
+                  showEl(svgEl.arcADB, svgEl.arcBDC, svgEl.arcABD, svgEl.arcCBD, svgEl.lblADB, svgEl.lblBDC, svgEl.lblABD, svgEl.lblCBD);
+                }
+              }
+            ];
+            btns.forEach(item => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'widget-btn';
+              btn.textContent = item.label;
+              btn.addEventListener('click', () => {
+                widgetEl.querySelectorAll('.widget-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                item.fn();
+              });
+              widgetEl.appendChild(btn);
+            });
+          } else if (s === 3) {
+            // A4：动态角度滑块（125°~155°）实时更新几何图形与计算过程
+            const wrap = document.createElement('div');
+            wrap.className = 'slider-wrap';
+            const sup = 180 - state.angle1Val;
+            wrap.innerHTML = `
+              <span>拖动改变 ∠1=∠2：</span>
+              <input id="ang-slider" type="range" min="125" max="155" step="1" value="${state.angle1Val}" />
+              <span id="eq-pill" class="eq-pill">∠BDC = 180° - ${state.angle1Val}° = ${sup}° = ∠ABD</span>
+            `;
+            widgetEl.appendChild(wrap);
+            const slider = wrap.querySelector('#ang-slider');
+            const eqPill = wrap.querySelector('#eq-pill');
+            slider.addEventListener('input', () => {
+              state.angle1Val = parseInt(slider.value, 10);
+              const sVal = 180 - state.angle1Val;
+              updateGeometry(state.angle1Val);
+              eqPill.textContent = `∠BDC = 180° - ${state.angle1Val}° = ${sVal}° = ∠ABD`;
+              resetCanvas();
+              highlightBD(true);
+              showEl(svgEl.arc1, svgEl.arc2, svgEl.arcBDC, svgEl.arcABD, svgEl.lbl1, svgEl.lbl2, svgEl.lblBDC, svgEl.lblABD);
+              updateDegTags(true, true);
+            });
+          } else if (s === 4) {
+            // A5：执行等量作差消元互动按钮
+            const btnSub = document.createElement('button');
+            btnSub.type = 'button';
+            btnSub.className = 'widget-btn cta-emerald';
+            btnSub.textContent = '✂️ 点击执行等量作差消元';
+
+            const pill = document.createElement('span');
+            pill.className = 'eq-pill';
+            pill.textContent = '∠ADC - ∠BDC = ∠ABC - ∠ABD ⇒ ∠ADB = ∠CBD';
+
+            btnSub.addEventListener('click', () => {
+              resetCanvas();
+              dimEl(svgEl.arcBDC, svgEl.arcABD, svgEl.lblBDC, svgEl.lblABD);
+              showEl(svgEl.arcADB, svgEl.arcCBD, svgEl.lblADB, svgEl.lblCBD);
+              btnSub.textContent = '✅ 已消去绿色小角，剩下蓝色 ∠ADB = ∠CBD';
+            });
+
+            widgetEl.appendChild(btnSub);
+            widgetEl.appendChild(pill);
+          } else if (s === 5) {
+            // A6：Z字形内错角判定回顾
+            const pill = document.createElement('span');
+            pill.className = 'eq-pill';
+            pill.textContent = '内错角 ∠ADB = ∠CBD ⇒ AD ∥ BC（内错角相等，两直线平行）';
+            widgetEl.appendChild(pill);
+          } else if (s === 6) {
+            // A7：方案 A 推理链总结 + 自主选择是否学习方案 B
+            const btnToB = document.createElement('button');
+            btnToB.type = 'button';
+            btnToB.className = 'widget-btn cta-violet';
+            btnToB.textContent = '👉 继续学习：讲解方案 B（先证平行转角法）';
+            btnToB.addEventListener('click', () => switchPlan('B', true));
+
+            const btnReplayA = document.createElement('button');
+            btnReplayA.type = 'button';
+            btnReplayA.className = 'widget-btn';
+            btnReplayA.textContent = '↺ 重听方案 A';
+            btnReplayA.addEventListener('click', () => switchPlan('A', true));
+
+            const chain = document.createElement('div');
+            chain.className = 'proof-chain';
+            chain.innerHTML = '<b>【方案 A 规范推理】</b>∵ ∠1+∠BDC=180°，∠2+∠ABD=180°（邻补角定义），且 ∠1=∠2 ∴ ∠BDC=∠ABD（等角的补角相等）；又 ∵ ∠ADC=∠ABC ∴ ∠ADC-∠BDC=∠ABC-∠ABD，即 ∠ADB=∠CBD ∴ <b>AD ∥ BC</b>（内错角相等，两直线平行）。';
+
+            widgetEl.appendChild(btnToB);
+            widgetEl.appendChild(btnReplayA);
+            widgetEl.appendChild(chain);
+          }
+        } else {
+          // 方案 B 专属互动栏
+          if (s === 0 || s === 1) {
+            const wrap = document.createElement('div');
+            wrap.className = 'slider-wrap';
+            const sup = 180 - state.angle1Val;
+            wrap.innerHTML = `
+              <span>验证第一对小角（∠1=∠2=${state.angle1Val}°）：</span>
+              <input id="ang-slider-b" type="range" min="125" max="155" step="1" value="${state.angle1Val}" />
+              <span id="eq-pill-b" class="eq-pill violet">∠BDC = ∠ABD = ${sup}°</span>
+            `;
+            widgetEl.appendChild(wrap);
+            const slider = wrap.querySelector('#ang-slider-b');
+            const eqPill = wrap.querySelector('#eq-pill-b');
+            slider.addEventListener('input', () => {
+              state.angle1Val = parseInt(slider.value, 10);
+              const sVal = 180 - state.angle1Val;
+              updateGeometry(state.angle1Val);
+              eqPill.textContent = `∠BDC = ∠ABD = ${sVal}°`;
+              resetCanvas();
+              highlightBD(true);
+              showEl(svgEl.arc1, svgEl.arc2, svgEl.arcBDC, svgEl.arcABD, svgEl.lbl1, svgEl.lbl2, svgEl.lblBDC, svgEl.lblABD);
+              updateDegTags(true, true);
+            });
+          } else if (s === 2) {
+            const pill = document.createElement('span');
+            pill.className = 'eq-pill violet';
+            pill.textContent = '内错角 ∠BDC = ∠ABD ⇒ 先证得 AB ∥ CD';
+            widgetEl.appendChild(pill);
+          } else if (s === 3) {
+            // B4：执行等量代换（∠ADC → ∠ABC）互动按钮
+            const btnSub = document.createElement('button');
+            btnSub.type = 'button';
+            btnSub.className = 'widget-btn cta-violet';
+            btnSub.textContent = '🔄 点击执行等量代换（∠ADC → ∠ABC）';
+
+            const pill = document.createElement('span');
+            pill.className = 'eq-pill violet';
+            pill.textContent = '∠ADC + ∠DAB = 180°';
+
+            btnSub.addEventListener('click', () => {
+              resetCanvas();
+              showEl(svgEl.hlU_DABC, svgEl.arcABC, svgEl.arcDAB, svgEl.lblDAB, svgEl.pmADBC);
+              pill.textContent = '∠ABC + ∠DAB = 180° ⇒ AD ∥ BC';
+              btnSub.textContent = '✅ 已代换为 ∠ABC + ∠DAB = 180°，证得 AD ∥ BC';
+            });
+
+            widgetEl.appendChild(btnSub);
+            widgetEl.appendChild(pill);
+          } else if (s === 4) {
+            const pill = document.createElement('span');
+            pill.className = 'eq-pill violet';
+            pill.textContent = '由 AD ∥ BC ⇒ 内错角 ∠ADB = ∠CBD（两对切分小角一一对应相等）';
+            widgetEl.appendChild(pill);
+          } else if (s === 5) {
+            // B6：方案 B 总结 + 切换回方案 A 复习按钮
+            const btnBackA = document.createElement('button');
+            btnBackA.type = 'button';
+            btnBackA.className = 'widget-btn active';
+            btnBackA.textContent = '↺ 切换回方案 A 复习';
+            btnBackA.addEventListener('click', () => switchPlan('A', false));
+
+            const btnReplayB = document.createElement('button');
+            btnReplayB.type = 'button';
+            btnReplayB.className = 'widget-btn';
+            btnReplayB.textContent = '↺ 重听方案 B';
+            btnReplayB.addEventListener('click', () => switchPlan('B', true));
+
+            const chain = document.createElement('div');
+            chain.className = 'proof-chain violet';
+            chain.innerHTML = '<b>【方案 B 规范推理】</b>∵ ∠1+∠BDC=180°，∠2+∠ABD=180°，且 ∠1=∠2 ∴ ∠BDC=∠ABD ∴ AB ∥ CD（内错角相等，两直线平行）∴ ∠ADC+∠DAB=180°（两直线平行，同旁内角互补）；又 ∵ ∠ADC=∠ABC ∴ ∠ABC+∠DAB=180° ∴ <b>AD ∥ BC</b>（同旁内角互补，两直线平行）。';
+
+            widgetEl.appendChild(btnBackA);
+            widgetEl.appendChild(btnReplayB);
+            widgetEl.appendChild(chain);
+          }
+        }
+      }
+
+      /* ================= 7. 防跳步逐句语音引擎（speechSessionId + 80ms 延迟） ================= */
+      let speechSessionId = 0;
+      let currentUtterance = null;
+      let speechTimer = null;
+
+      function cancelSpeech() {
+        speechSessionId++;
+        if (speechTimer) {
+          clearTimeout(speechTimer);
+          speechTimer = null;
+        }
+        if (currentUtterance) {
+          currentUtterance.onend = null;
+          currentUtterance.onerror = null;
+          currentUtterance = null;
+        }
+        if ('speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+          } catch (e) { /* 忽略兼容异常 */ }
+        }
+      }
+
+      function speakSentence(text, onComplete) {
+        cancelSpeech();
+        const mySession = speechSessionId;
+
+        if (!('speechSynthesis' in window)) {
+          speechTimer = setTimeout(() => {
+            if (mySession !== speechSessionId) return;
+            if (onComplete) onComplete();
+          }, 2600);
+          return;
+        }
+
+        speechTimer = setTimeout(() => {
+          if (mySession !== speechSessionId) return;
+          try {
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = 'zh-CN';
+            utter.rate = state.speeds[state.speedIdx];
+            utter.onend = () => {
+              if (mySession !== speechSessionId) return;
+              if (onComplete) onComplete();
+            };
+            utter.onerror = (e) => {
+              if (mySession !== speechSessionId) return;
+              if (e && (e.error === 'canceled' || e.error === 'interrupted')) return;
+              if (onComplete) onComplete();
+            };
+            currentUtterance = utter;
+            window.speechSynthesis.speak(utter);
+          } catch (e) {
+            if (mySession !== speechSessionId) return;
+            if (onComplete) onComplete();
+          }
+        }, 80);
+      }
+
+      /* ================= 8. UI 渲染与句级画布同步 ================= */
+      const stepIndicatorEl = document.getElementById('step-indicator');
+      const sentIndicatorEl = document.getElementById('sent-indicator');
+      const dotNavEl = document.getElementById('dot-nav');
+      const subTextEl = document.getElementById('sub-text');
+      const btnPlay = document.getElementById('btn-play');
+      const btnPrev = document.getElementById('btn-prev');
+      const btnNext = document.getElementById('btn-next');
+      const btnSpeed = document.getElementById('btn-speed');
+      const btnReset = document.getElementById('btn-reset');
+      const btnReplay = document.getElementById('btn-replay');
+
+      function updateControlsUI() {
+        const steps = getSteps();
+        btnPrev.disabled = state.stepIdx === 0;
+        btnNext.disabled = state.stepIdx === steps.length - 1;
+        btnPlay.textContent = state.isPlaying ? '⏸ 暂停' : '▶ 播放';
+        btnPlay.className = state.isPlaying ? 'ctrl-btn playing' : 'ctrl-btn primary';
+        btnSpeed.textContent = state.speeds[state.speedIdx] + 'x';
+        stepIndicatorEl.className = state.plan === 'B' ? 'step-pill plan-b' : 'step-pill';
+      }
+
+      function renderDots(total) {
+        dotNavEl.innerHTML = '';
+        for (let i = 0; i < total; i++) {
+          const dot = document.createElement('button');
+          dot.type = 'button';
+          dot.className = 'dot-btn' + (i === state.sentIdx ? ' active' : '');
+          dot.title = `跳转到第 ${i + 1} 句`;
+          dot.setAttribute('aria-label', `第 ${i + 1} 句`);
+          dot.addEventListener('click', () => {
+            state.sentIdx = i;
+            state.isPlaying = true;
+            updateControlsUI();
+            renderCurrentSentence(true);
+          });
+          dotNavEl.appendChild(dot);
+        }
+      }
+
+      function renderCurrentSentence(shouldSpeak) {
+        const steps = getSteps();
+        const step = steps[state.stepIdx];
+        if (state.sentIdx >= step.sentences.length) {
+          state.sentIdx = 0;
+        }
+        const sent = step.sentences[state.sentIdx];
+
+        stepIndicatorEl.textContent = `方案${state.plan} 第 ${state.stepIdx + 1}/${steps.length} 步`;
+        sentIndicatorEl.textContent = `第 ${state.sentIdx + 1}/${step.sentences.length} 句`;
+        subTextEl.innerHTML = sent.html;
+        renderDots(step.sentences.length);
+
+        // 句级画布同步：“讲到哪、画到哪”
+        sent.draw();
+
+        if (shouldSpeak) {
+          speakSentence(sent.speech, () => {
+            if (!state.isPlaying) return;
+            const curSteps = getSteps();
+            const curStep = curSteps[state.stepIdx];
+            if (state.sentIdx < curStep.sentences.length - 1) {
+              state.sentIdx++;
+              renderCurrentSentence(true);
+            } else if (state.stepIdx < curSteps.length - 1) {
+              state.stepIdx++;
+              state.sentIdx = 0;
+              renderWidget();
+              updateControlsUI();
+              renderCurrentSentence(true);
+            } else {
+              // 播完方案 A 第7步或方案 B 第6步后自动暂停，不自动跳入另一方案
+              state.isPlaying = false;
+              updateControlsUI();
+            }
+          });
+        }
+      }
+
+      function goToStep(idx, autoSpeak) {
+        const steps = getSteps();
+        const clamped = Math.max(0, Math.min(steps.length - 1, idx));
+        cancelSpeech();
+        state.stepIdx = clamped;
+        state.sentIdx = 0;
+        renderWidget();
+        updateControlsUI();
+        renderCurrentSentence(autoSpeak);
+      }
+
+      /* ================= 9. 按钮与键盘快捷键绑定 ================= */
+      btnPlay.addEventListener('click', () => {
+        if (state.isPlaying) {
+          state.isPlaying = false;
+          cancelSpeech();
+          updateControlsUI();
+        } else {
+          state.isPlaying = true;
+          updateControlsUI();
+          renderCurrentSentence(true);
+        }
+      });
+
+      btnPrev.addEventListener('click', () => {
+        goToStep(state.stepIdx - 1, state.isPlaying);
+      });
+
+      btnNext.addEventListener('click', () => {
+        goToStep(state.stepIdx + 1, state.isPlaying);
+      });
+
+      btnReplay.addEventListener('click', () => {
+        state.sentIdx = 0;
+        state.isPlaying = true;
+        updateControlsUI();
+        renderCurrentSentence(true);
+      });
+
+      btnSpeed.addEventListener('click', () => {
+        state.speedIdx = (state.speedIdx + 1) % state.speeds.length;
+        updateControlsUI();
+        if (state.isPlaying) {
+          renderCurrentSentence(true);
+        }
+      });
+
+      btnReset.addEventListener('click', () => {
+        cancelSpeech();
+        state.isPlaying = false;
+        state.plan = 'A';
+        state.angle1Val = 145;
+        updateGeometry(145);
+        updatePlanBadge();
+        goToStep(0, false);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          btnPlay.click();
+        } else if (e.code === 'ArrowLeft') {
+          e.preventDefault();
+          if (!btnPrev.disabled) btnPrev.click();
+        } else if (e.code === 'ArrowRight') {
+          e.preventDefault();
+          if (!btnNext.disabled) btnNext.click();
+        }
+      });
+
+      /* ================= 10. 初始化启动 ================= */
+      updateGeometry(state.angle1Val);
+      updatePlanBadge();
+      renderWidget();
+      updateControlsUI();
+      renderCurrentSentence(false);
+    })();
+  </script>
+</body>
+</html>
